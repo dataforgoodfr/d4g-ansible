@@ -155,24 +155,6 @@
         - service
 
     - import_role:
-        name: roles/services/collectif5050-metabase
-      vars:
-        deploy_on: "metal-1.dataforgood.fr"
-        replicas: 1
-      tags:
-        - collectif5050
-        - service
-
-    - import_role:
-        name: roles/services/oxfam-metabase
-      vars:
-        deploy_on: "metal-1.dataforgood.fr"
-        replicas: 1
-      tags:
-        - oxfam
-        - service
-
-    - import_role:
         name: roles/services/d4g-plausible
       vars:
         deploy_on: "metal-1.dataforgood.fr"
@@ -207,15 +189,6 @@
         replicas: 1
       tags:
         - d4gmetabase
-        - service
-
-    - import_role:
-        name: roles/services/us-climate-data-metabase
-      vars:
-        deploy_on: "metal-2.dataforgood.fr"
-        replicas: 1
-      tags:
-        - us-climate-data
         - service
 
     - import_role:
@@ -453,10 +426,6 @@
             addresses: ["d4g-decidim_app:3000"]
           - name: "penpot"
             addresses: ["d4g-penpot_app:8080"]
-          - name: "collectif5050"
-            addresses: ["collectif5050-metabase_app:3000"]
-          - name: "oxfam"
-            addresses: ["oxfam-metabase_app:3000"]
           - name: "metabase"
             addresses: ["d4g-metabase_app:3001"]
           - name: "plausible"
@@ -475,8 +444,6 @@
             addresses: ["d4g-nextcloud_apache:8443"]
           - name: "cartocampement"
             addresses: ["d4g-authentik_app"]
-          - name: "us-climate-data"
-            addresses: ["us-climate-data-metabase_app:3000"]
           - name: "us-climate-data-dispatcher"
             addresses: ["us-climate-data-dispatcher_app:8081"]
           - name: "us-climate-data-priorizer"

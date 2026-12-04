@@ -1,56 +1,57 @@
-# Shared PostgreSQL Service Role
+# Rôle Shared PostgreSQL
 
-This role deploys a PostgreSQL 16 container on Docker Swarm with idempotent database and user creation.
+Ce rôle déploie un conteneur PostgreSQL 16 sur Docker Swarm, avec une création de bases et d'utilisateurs idempotente.
 
-## Features
+Seul `playbooks/swarm-staging.yml` l'utilise aujourd'hui. `playbooks/swarm-production.yml` ne l'appelle pas : les services de production se connectent à la base PostgreSQL gérée chez Scaleway, pas à ce conteneur.
 
-- PostgreSQL 16 (Alpine-based image)
-- Idempotent database and user creation
-- Automatic S3 backups of PostgreSQL data directory
-- Pinned to a specific node in the swarm cluster
-- Health checks configured
-- PostgreSQL exporter for Prometheus metrics
-- Dedicated observability user with monitoring permissions
+## Fonctionnalités
+
+- PostgreSQL 16 (image basée sur Alpine)
+- Création idempotente des bases et des utilisateurs
+- Sauvegardes S3 automatiques du répertoire de données de PostgreSQL
+- Épinglé sur un nœud précis du cluster swarm
+- Health checks configurés
+- Exporter PostgreSQL pour les métriques Prometheus
+- Utilisateur d'observabilité dédié, avec des droits de supervision
 
 ## Variables
 
-### Required Variables
+### Variables obligatoires
 
-- `databases`: List of databases to create. Each entry must have:
-  - `db`: Database name
-  - `user`: Database user
-  - `password`: User password
+- `databases` : liste des bases à créer (par défaut une liste vide). Chaque entrée doit avoir :
+  - `db` : nom de la base
+  - `user` : utilisateur de la base
+  - `password` : mot de passe de l'utilisateur
 
-- `postgres_root_password`: Root password for PostgreSQL (postgres user)
+- `postgres_root_password` : mot de passe root de PostgreSQL (utilisateur postgres). La valeur par défaut est `changeme` : surcharge-la toujours.
 
-### Optional Variables
+### Variables facultatives
 
-- `deploy_on`: Hostname of the node to deploy PostgreSQL on (default: first node in the cluster)
-- `observability_user`: Username for PostgreSQL exporter (default: `postgres_exporter`)
-- `observability_password`: Password for observability user (default: `changeme_exporter`)
+- `deploy_on` : nom d'hôte du nœud où déployer PostgreSQL (par défaut : le premier nœud du groupe `staging_swarm_cluster_nodes`)
+- `observability_user` : nom d'utilisateur de l'exporter PostgreSQL (par défaut : `postgres_exporter`)
+- `observability_password` : mot de passe de l'utilisateur d'observabilité (par défaut : `changeme_exporter`)
 
-## Example Usage
+## Exemple d'utilisation
 
-Add to your playbook:
+Ajoute au playbook (extrait de `playbooks/swarm-staging.yml`) :
 
 ```yaml
 - import_role:
     name: roles/services/shared-postgresql
   vars:
+    deploy_on: "d4g-staging-01.d4g.fr"
     postgres_root_password: "{{ lookup('env', 'POSTGRES_ROOT_PASSWORD') }}"
-    observability_user: "postgres_exporter"
-    observability_password: "{{ lookup('env', 'POSTGRES_EXPORTER_PASSWORD') }}"
-    deploy_on: production-01.tinker.ovh
+    observability_password: "{{ lookup('env', 'POSTGRES_OBSERVABILITY_PASSWORD') }}"
     databases:
-      - db: vaultwarden
-        user: vaultwarden
-        password: "{{ lookup('env', 'VAULTWARDEN_DB_PASSWORD') }}"
-      - db: nextcloud
-        user: nextcloud
-        password: "{{ lookup('env', 'NEXTCLOUD_DB_PASSWORD') }}"
-      - db: grafana
-        user: grafana
-        password: "{{ lookup('env', 'GRAFANA_DB_PASSWORD') }}"
+      - db: outline
+        user: outline
+        password: "{{ lookup('env', 'OUTLINE_DB_PASSWORD') }}"
+      - db: mattermost
+        user: mattermost
+        password: "{{ lookup('env', 'MATTERMOST_DB_PASSWORD') }}"
+      - db: authentik
+        user: authentik
+        password: "{{ lookup('env', 'AUTHENTIK_DB_PASSWORD') }}"
   tags:
     - postgresql
     - database
@@ -59,62 +60,62 @@ Add to your playbook:
 
 ## Tags
 
-- `pull`: Pull the PostgreSQL Docker image
-- `up`: Deploy the stack
-- `db-init`: Initialize databases and users
-- `backup`: Configure S3 backups
+- `pull` : récupère l'image Docker de PostgreSQL
+- `up` : déploie la stack
+- `db-init` : initialise les bases et les utilisateurs
+- `backup` : configure les sauvegardes S3
 
-## How It Works
+## Fonctionnement
 
-1. Creates `/opt/shared-postgresql` directory on all nodes
-2. Generates the `init-databases.sql` script from the `databases` variable
-3. Deploys the PostgreSQL container and postgres-exporter pinned to the `deploy_on` node
-4. Waits for PostgreSQL to be ready
-5. Executes the SQL script to create:
-   - Observability user with `pg_monitor` role and read access to all databases
-   - Application databases and users
-6. Sets up S3 backups for the data directory
+1. Crée le répertoire `/opt/shared-postgresql` sur tous les nœuds
+2. Génère le script `init-databases.sql` à partir de la variable `databases`
+3. Déploie le conteneur PostgreSQL et postgres-exporter, épinglés sur le nœud `deploy_on`
+4. Attend que PostgreSQL soit prêt
+5. Exécute le script SQL qui crée :
+   - l'utilisateur d'observabilité, avec le rôle `pg_monitor` et un accès en lecture à toutes les bases
+   - les bases et les utilisateurs des applications
+6. Configure les sauvegardes S3 du répertoire de données
 
-## Idempotent Database Creation
+## Création idempotente des bases
 
-The role executes the database creation script **every time** the playbook runs, not just on first initialization. The SQL script uses:
+Le rôle exécute le script de création des bases **à chaque lancement** du playbook, pas seulement à la première initialisation. Le script SQL utilise :
 
-- `DO $$ ... IF NOT EXISTS` blocks to create users only if they don't exist
-- Conditional `CREATE DATABASE` commands
-- This means you can add new databases to the `databases` list and re-run the playbook to create them without affecting existing databases
+- des blocs `DO $$ ... IF NOT EXISTS` pour ne créer les utilisateurs que s'ils n'existent pas
+- des commandes `CREATE DATABASE` conditionnelles
+- Tu peux donc ajouter de nouvelles bases à la liste `databases` et relancer le playbook pour les créer, sans toucher aux bases existantes
 
-## Accessing the Database
+## Accéder à la base
 
-Services can connect to PostgreSQL using:
+Les services se connectent à PostgreSQL avec :
 
-- **Host**: `shared-postgresql_postgres` (Docker service name)
-- **Port**: `5432` (default PostgreSQL port)
-- **Database**: As configured in your `databases` list
-- **User/Password**: As configured in your `databases` list
+- **Hôte** : `postgres_app` (nom du service Docker : la stack se nomme `postgres`)
+- **Port** : `5432` (port PostgreSQL par défaut)
+- **Base** : celle de ta liste `databases`
+- **Utilisateur / mot de passe** : ceux de ta liste `databases`
 
-Example connection string:
+Exemple de chaîne de connexion :
 ```
-postgresql://vaultwarden:password@shared-postgresql_postgres:5432/vaultwarden
+postgresql://outline:password@postgres_app:5432/outline
 ```
 
-## Observability
+## Observabilité
 
-The PostgreSQL exporter is automatically deployed and configured with:
+L'exporter PostgreSQL est déployé et configuré automatiquement :
 
-- **Service name**: `shared-postgresql_exporter`
-- **Metrics endpoint**: `http://shared-postgresql_exporter:9187/metrics`
-- **Prometheus labels**: Configured for automatic discovery
+- **Nom du service** : `postgres_exporter`
+- **Point d'accès des métriques** : `http://postgres_exporter:9187/metrics`
+- **Labels Prometheus** : configurés pour la découverte automatique
   - `prometheus.io/scrape=true`
   - `prometheus.io/port=9187`
   - `prometheus.io/path=/metrics`
 
-### Observability User Permissions
+### Droits de l'utilisateur d'observabilité
 
-The `observability_user` is created with the following permissions:
+L'`observability_user` est créé avec les droits suivants :
 
-- Member of `pg_monitor` role (provides read-only access to monitoring views)
-- `CONNECT` privilege on all databases
-- `SELECT` privilege on all tables in all databases
-- Default privileges to automatically get `SELECT` on future tables
+- Membre du rôle `pg_monitor` (accès en lecture seule aux vues de supervision)
+- Droit `CONNECT` sur la base `postgres` et sur chaque base de la liste `databases`
+- Droit `SELECT` sur toutes les tables du schéma `public` de chacune de ces bases
+- Droits par défaut pour obtenir automatiquement `SELECT` sur les futures tables
 
-This allows the postgres-exporter to collect comprehensive metrics across all databases without having write access.
+L'exporter peut ainsi collecter des métriques complètes sur toutes ces bases sans avoir de droit d'écriture.

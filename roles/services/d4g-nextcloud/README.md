@@ -1,49 +1,49 @@
 # Nextcloud
 
 
-The deployment is inspired by [nextcloud/all-in-one](https://github.com/nextcloud/all-in-one/tree/main/manual-install).
+Le déploiement s'inspire de [nextcloud/all-in-one](https://github.com/nextcloud/all-in-one/tree/main/manual-install).
 
 
-## D4G setup
+## Configuration D4G
 
-Steps to match D4G setup (docker swarm cluster with Traefik reverse proxy, PostgreSQL & S3 on Scaleway):
+Étapes pour reproduire la configuration D4G (cluster Docker Swarm avec reverse proxy Traefik, PostgreSQL et S3 chez Scaleway) :
 
-1. Get latest docker compose and .env all-in-one "manual install" config from [GitHub](https://github.com/nextcloud/all-in-one/blob/main/manual-install/latest.yml)
-2. Use host path volumes (directories created by Ansible) for containers instead of compose named volumes
-3. Remove database service and set postgres `DATABASE_*` env variables to match our Scaleway config
-4. Configure S3 with `OBJECTSTORE_S3_*` env variables
-5. Configure mail service for internal purpose with `SMTP_*` env variables pointing to stalwart mail.
-6. Network config is: traefik (container) -> nextcloud apache (container) -> nextcloud (container) -> nextcloud apps (container(s)).<br/>It means: remove docker compose port bindings because traefik is responsible for proxying to apache container, and add `d4g-internal` network. cf some nextcloud reverse proxy documentation [here](https://github.com/nextcloud/all-in-one/blob/main/reverse-proxy.md) and [here](https://docs.nextcloud.com/server/32/admin_manual/configuration_server/reverse_proxy_configuration.html)
+1. Récupérer la configuration « manual install » all-in-one la plus récente (docker compose et .env) sur [GitHub](https://github.com/nextcloud/all-in-one/blob/main/manual-install/latest.yml)
+2. Utiliser des volumes de chemins d'hôte (répertoires créés par Ansible) pour les conteneurs, à la place des volumes nommés de compose
+3. Retirer le service de base de données et régler les variables d'environnement `POSTGRES_*` pour qu'elles correspondent à notre configuration Scaleway
+4. Configurer S3 avec les variables d'environnement `OBJECTSTORE_S3_*`
+5. Configurer le service de mail, à usage interne, avec les variables d'environnement `SMTP_*` qui pointent vers le mail stalwart.
+6. Le réseau est : traefik (conteneur) -> nextcloud apache (conteneur) -> nextcloud (conteneur) -> applications nextcloud (conteneur(s)).<br/>Cela signifie : retirer les port bindings de docker compose, parce que traefik se charge de proxyfier vers le conteneur apache, et ajouter le réseau `d4g-internal`. Voir la documentation de Nextcloud sur le reverse proxy [ici](https://github.com/nextcloud/all-in-one/blob/main/reverse-proxy.md) et [là](https://docs.nextcloud.com/server/32/admin_manual/configuration_server/reverse_proxy_configuration.html)
 
 
 ## Documentation
 
-* Reference documentation: https://docs.nextcloud.com/server/32/admin_manual/contents.html
-* Docker images are maintained with entrypoint/start.sh scripts that accept environment variables to enable dynamic configuration, see docker image source code: https://github.com/nextcloud/all-in-one/tree/main/Containers  
+* Documentation de référence : https://docs.nextcloud.com/server/32/admin_manual/contents.html
+* Les images Docker sont maintenues avec des scripts entrypoint/start.sh qui acceptent des variables d'environnement pour la configuration dynamique ; voir le code source des images : https://github.com/nextcloud/all-in-one/tree/main/Containers  
 
 
 ## TODO
 
-- [x] Create scaleway infra: postgres db/user & S3 bucket
-- [x] Deploy and validate simple nextcloud setup: nextcloud with redis + clamav
-- [ ] Setup OIDC user connection, cf [doc](https://docs.nextcloud.com/server/32/admin_manual/configuration_user/user_auth_oidc.html)
-- [ ] Setup and enable additional nextcloud applications:
-  - [ ] spreed (talk videoconference) -> additional ports (cf env var `TALK_PORT`) to expose
+- [x] Créer l'infra Scaleway : base postgres et utilisateur, bucket S3
+- [x] Déployer et valider une installation Nextcloud simple : nextcloud avec redis + clamav
+- [ ] Configurer la connexion des utilisateurs par OIDC, cf [doc](https://docs.nextcloud.com/server/32/admin_manual/configuration_user/user_auth_oidc.html)
+- [ ] Configurer et activer des applications Nextcloud supplémentaires :
+  - [ ] spreed (visioconférence talk) -> ports supplémentaires à exposer (cf variable d'environnement `TALK_PORT`)
   - [ ] collabora/onlyoffice
-  - [ ] fulltext search (stateful elasticsearch)
+  - [ ] recherche plein texte (elasticsearch avec état)
 
 
-## Operations
+## Exploitation
 
 
-### Option 1 : web UI
+### Option 1 : interface web
 
-Nextcloud creates an `admin` user group that access to `Administration settings` in the [web UI](https://nextcloud.services.dataforgood.fr/settings/admin/overview), adding accounts to the group makes them admin. Admins can manipulate: system instance settings, install/enable/disable applications, application settings, etc.
+Nextcloud crée un groupe d'utilisateurs `admin` qui accède à `Administration settings` dans l'[interface web](https://nextcloud.services.dataforgood.fr/settings/admin/overview) ; ajouter des comptes au groupe en fait des administrateurs. Les administrateurs peuvent modifier les réglages de l'instance, installer, activer et désactiver des applications, régler les applications, etc.
 
 ### Option 2 : cli
 
-Connect to the machine where stack is deployed (currently metal-2), run a shell in the nextcloud docker container. Run `php occ` commands to manipulate configuration and applications, see [occ doc](https://docs.nextcloud.com/server/latest/admin_manual/occ_command.html), such as `php occ app:list` (list installed application), `php occ config:system:set loglevel --value="0" --type=integer` (set logs to debug), etc.
+Connecte-toi à la machine où la stack est déployée (actuellement metal-2) et ouvre un shell dans le conteneur docker de nextcloud. Lance des commandes `php occ` pour modifier la configuration et les applications, voir la [documentation d'occ](https://docs.nextcloud.com/server/latest/admin_manual/occ_command.html), par exemple `php occ app:list` (liste les applications installées) ou `php occ config:system:set loglevel --value="0" --type=integer` (passe les logs en debug).
 
-### Troubleshoot
+### Dépannage
 
-Nextcloud container comes with [entrypoint.sh](https://github.com/nextcloud/all-in-one/blob/main/Containers/nextcloud/entrypoint.sh) running occ commands at each container start, so configuration might be loss in case of manual config in contradiction to docker image config or environment variable.
+Le conteneur Nextcloud embarque un [entrypoint.sh](https://github.com/nextcloud/all-in-one/blob/main/Containers/nextcloud/entrypoint.sh) qui lance des commandes occ à chaque démarrage du conteneur. Une configuration modifiée à la main, en contradiction avec celle de l'image Docker ou avec une variable d'environnement, peut donc être perdue.

@@ -1,39 +1,41 @@
-# d4g-proxy
+# d4g-ansible
 
-This repository holds all the Ansible configuration files for d4g infrastructure.
+Ce dépôt contient toute la configuration Ansible de l'infrastructure d4g.
 
-This repository is organised as such :
- - `playbooks/` holds the playbooks to be applied to hosts. Each playbook represents a combination of roles representing a service (e.g. the d4g-proxy playbook requires the docker and acme.sh roles)
- - `roles/services` holds service ansible roles. They are used to setup the specific parts of a service (e.g. docker-compose configuration, etc.)
- - `roles/utilities` holds utility standalone ansible roles, which can be composed and used in playbooks (e.g. the docker role installs docker)
+Le dépôt est organisé ainsi :
+ - `playbooks/` contient les playbooks à appliquer aux hôtes. Chaque playbook combine des rôles pour décrire un environnement (p. ex. `swarm-staging.yml` associe les rôles `docker`, `acme.sh` et `traefik` à ceux des services du staging). Il y en a deux : `swarm-production.yml` et `swarm-staging.yml`.
+ - `roles/services` contient les rôles Ansible des services. Ils configurent les éléments propres à un service (p. ex. la configuration docker-compose).
+ - `roles/utilities` contient des rôles Ansible utilitaires autonomes, qu'on compose dans les playbooks (p. ex. le rôle `docker` installe Docker).
 
-## Setting up the repository
+Plusieurs services ont quitté le Swarm pour k8s. Ce dépôt ne décrit que ce que les playbooks déploient encore : un rôle absent de `playbooks/swarm-production.yml` n'est plus déployé en production.
 
-As all our d4g repositories, d4g-ansible comes with a `bin/setup` utility to install most of the required dependencies on your machine.
-The only hard dependency is nodejs, which we leave up to the user to install however they want and configure. Nodejs is required by bitwarden's CLI.
+## Installer le dépôt
 
-To install dependencies and setup the repo, run
+Comme tous nos dépôts d4g, d4g-ansible fournit un utilitaire `bin/setup` qui installe la plupart des dépendances dont tu as besoin sur ta machine.
+La seule dépendance obligatoire est nodejs, que chacun installe et configure comme il veut. La CLI de Bitwarden a besoin de nodejs.
+
+Pour installer les dépendances et préparer le dépôt, lance :
 ```bash
 bin/setup
 ```
 
-You are now ready to run the playbooks.
+Tu peux maintenant lancer les playbooks.
 
-## Running a playbook
+## Lancer un playbook
 
-**DO NOT RUN PLAYBOOKS DIRECTLY USING `ansible-playbook` AS DOING THIS WILL REMOVE ALL SHARED SECRETS AND BREAK YOUR DEPLOYMENT.**
-**PLEASE USE `bin/d4g-ansible` AS DETAILED BELOW**
+**NE LANCE PAS LES PLAYBOOKS DIRECTEMENT AVEC `ansible-playbook` : CELA SUPPRIMERAIT TOUS LES SECRETS PARTAGÉS ET CASSERAIT TON DÉPLOIEMENT.**
+**UTILISE `bin/d4g-ansible`, COMME EXPLIQUÉ CI-DESSOUS.**
 
-You can run a playbook using the following command :
+Lance un playbook avec cette commande :
 ```
 bin/d4g-ansible playbook playbooks/swarm-production.yml --diff --verbose
 ```
 
-You can apply only specific tagged steps by using the `--tags` flag :
+Tu peux n'appliquer que certaines étapes, repérées par leur tag, avec l'option `--tags` :
 ```bash
 bin/d4g-ansible playbook playbooks/swarm-production.yml --diff --verbose --tags=acme
 ```
-You can also limit the apply to a specific host in the inventory using the `--limit` flag :
+Tu peux aussi limiter l'application à un hôte de l'inventaire avec l'option `--limit` :
 ```bash
 bin/d4g-ansible playbook playbooks/swarm-production.yml --diff --verbose --limit=metal-1.dataforgood.fr
 ```
